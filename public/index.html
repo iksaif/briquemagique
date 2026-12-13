@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriqueMagique — Lego &amp; Duplo</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-layout="stage" data-mode="scan">
+  <!-- Barre supérieure compacte -->
+  <header class="hud-bar">
+    <div class="hud-brand">
+      <div class="mini-brick" aria-hidden="true"><span></span><span></span></div>
+      <span class="brand-title">BriqueMagique</span>
+    </div>
+
+    <div class="hud-center">
+      <button id="btnOpenSetPickerTop" class="hud-btn hud-btn-blue" type="button" title="Voir les sets qui matchent ou chercher un modèle">
+        🔍 <span>Choisir un set</span> <span id="matchCountBadge" class="count-pill hidden">0</span>
+      </button>
+
+      <!-- Bouton pour ré-afficher la webcam uniquement quand l'adulte veut scanner (cachée pendant la construction !) -->
+      <button id="btnToggleCameraDrawer" class="hud-btn hidden" type="button" title="Ouvrir la webcam pour scanner des briques">
+        📷 <span>Scanner à la caméra</span>
+      </button>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btnSwitchLayout" class="hud-btn" type="button" title="Changer la disposition">
+        📐 <span id="layoutLabel" class="hide-sm">Gauche / Droite</span>
+      </button>
+      <button id="btnToggleVoice" class="hud-btn hud-btn-yellow" type="button" title="Activer / Couper la voix">
+        🔊
+      </button>
+      <button id="btnNewBuild" class="hud-btn hud-btn-orange" type="button" title="Nouvelle construction (retour caméra)">
+        🔄
+      </button>
+      <button id="btnOpenSettings" class="hud-btn" type="button" title="Réglages">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- TABLEAU ENFANT (En mode "build", la webcam disparaît complètement pour zéro distraction !) -->
+  <main class="bento-board">
+
+    <!-- ==========================================================
+         ZONE 1 : LE MODÈLE FINI ("À quoi ça ressemble à la fin")
+         ========================================================== -->
+    <section class="zone zone-goal" aria-label="Le modèle fini">
+      <div class="zone-header-row">
+        <div class="zone-tag tag-goal">
+          <span class="tag-icon">🎯</span>
+          <span>À LA FIN</span>
+          <span id="systemBadge" class="sys-chip duplo hidden">DUPLO</span>
+          <span id="setNumBadge" class="set-chip hidden">#10954</span>
+        </div>
+
+        <button id="btnChangeSetInline" class="change-set-btn hidden" type="button">
+          🔀 Autres sets (<span id="inlineMatchCount">0</span>)
+        </button>
+      </div>
+
+      <!-- État initial avant scan ou choix -->
+      <div id="goalPlaceholder" class="goal-placeholder">
+        <div class="mystery-silhouette" aria-hidden="true">🚒 🚂 🦖</div>
+        <p>Scanne tes briques à la caméra ou choisis directement ta boîte !</p>
+        <div class="placeholder-actions">
+          <button id="btnBrowseSetsStart" class="toy-btn toy-btn-blue" type="button">
+            🔍 Chercher un set (ex: 10969, pompier...)
+          </button>
+          <button id="btnWelcomeDemo" class="toy-btn toy-btn-yellow" type="button">
+            ✨ Exemple Train Duplo
+          </button>
+        </div>
+      </div>
+
+      <!-- État modèle actif -->
+      <div id="goalContent" class="goal-content hidden">
+        <div class="goal-showcase" id="goalShowcase" title="Cliquer pour écouter la description">
+          <img id="officialSetImg" class="goal-photo hidden" alt="Modèle terminé" />
+          <div id="silhouetteWrap" class="goal-silhouette"></div>
+          <button id="btnToggleGoalView" class="goal-view-switch hidden" type="button">
+            🧱 Plan
+          </button>
+        </div>
+
+        <div class="goal-footer">
+          <div class="goal-title-row">
+            <span id="modelEmoji" class="goal-emoji">🚂</span>
+            <h2 id="modelName" class="goal-name">Le Train des Chiffres</h2>
+          </div>
+
+          <!-- 5 grosses briques d'avancement -->
+          <div id="brickStarsBar" class="brick-stars" aria-label="Avancement"></div>
+
+          <div class="goal-links-row">
+            <a id="instructionsLink" href="#" target="_blank" rel="noopener" class="notice-btn hidden">
+              📘 Ouvrir la vraie notice LEGO
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         ZONE 2 : LA WEBCAM (Visible UNIQUEMENT en mode Scan, CACHÉE en mode Construction !)
+         ========================================================== -->
+    <section class="zone zone-camera" id="cameraZone" aria-label="Aperçu Webcam">
+      <div class="camera-frame phase-paused" id="cameraFrame">
+        <video id="webcamVideo" autoplay playsinline muted class="mirrored"></video>
+
+        <div id="shutterFlash" class="shutter-flash"></div>
+
+        <div class="aim-guide" id="targetZone">
+          <svg class="stab-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="stab-ring-bg" cx="60" cy="60" r="52" />
+            <circle id="stabRingProgress" class="stab-ring-fg" cx="60" cy="60" r="52" />
+          </svg>
+        </div>
+
+        <div id="cameraCuePill" class="camera-cue">
+          <span id="statusEmoji">📷</span>
+          <span id="statusText">Place tes briques puis clique sur Scanner</span>
+        </div>
+
+        <!-- Bouton fermer caméra si un modèle est déjà en cours -->
+        <button id="btnHideCameraBackToBuild" class="hide-cam-btn hidden" type="button">
+          ✕ Cacher la caméra
+        </button>
+
+        <!-- Mode Auto toggle discret sur la caméra uniquement pendant le scan -->
+        <button id="btnToggleAuto" class="cam-auto-pill" type="button" title="Activer / Désactiver la détection automatique sans contact">
+          🖐️ <span id="autoModeLabel">Manuel</span>
+        </button>
+
+        <button id="btnManualCapture" class="scan-action-btn" type="button" title="Prendre la photo et chercher les sets (Barre Espace)">
+          📸 <span>Scanner mes briques</span>
+        </button>
+
+        <div id="cameraErrorBox" class="camera-error hidden">
+          <div class="err-icon">📷</div>
+          <p id="cameraErrorMsg">Autorise la webcam</p>
+          <div class="camera-error-actions">
+            <button id="btnRetryCamera" class="toy-btn toy-btn-blue" type="button">Réessayer</button>
+            <button id="btnQuickDemo" class="toy-btn toy-btn-yellow" type="button">✨ Exemple</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         ZONE 3 : LES PIÈCES À CHERCHER + NAVIGATION NEXT / NEXT
+         ========================================================== -->
+    <section class="zone zone-pieces" aria-label="Les prochaines pièces à chercher">
+      <div class="pieces-header">
+        <div class="pieces-header-left">
+          <div class="zone-tag tag-pieces">
+            <span class="tag-icon">🧩</span>
+            <span id="piecesZoneTitle">PIÈCES À CHERCHER</span>
+          </div>
+
+          <button id="btnReplayVoice" class="voice-pill" type="button" title="Cliquer pour réécouter">
+            <span id="voiceAvatar" class="voice-avatar">🗣️</span>
+            <span id="voiceTranscript" class="voice-short">Scanne tes briques ou choisis un set !</span>
+          </button>
+        </div>
+
+        <div class="pieces-header-right">
+          <!-- Bascule Étapes / Toutes les pièces officielles de la boîte -->
+          <button id="btnToggleAllBoxParts" class="box-parts-toggle hidden" type="button" title="Voir toutes les vraies pièces de cette boîte">
+            📦 <span id="boxPartsToggleLabel">Toute la boîte</span>
+          </button>
+
+          <!-- Navigation Étape Précédente / Étape X / Suivant ➡️ -->
+          <div id="stepNavControls" class="step-nav hidden">
+            <button id="btnPrevStep" class="step-btn step-btn-prev" type="button" title="Étape précédente (Flèche gauche)">
+              ⬅️
+            </button>
+            <div class="step-indicator">
+              <strong id="stepCounterLabel">Étape 1 / 4</strong>
+              <span id="stepTitleLabel" class="step-subtitle">La base</span>
+            </div>
+            <button id="btnNextStep" class="step-btn step-btn-next" type="button" title="Étape suivante (Flèche droite)">
+              <span>Suivant</span> ➡️
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tapis géant des vraies photos de pièces -->
+      <div id="nextPiecesGrid" class="pieces-tray">
+        <div class="ghost-slot"><div class="ghost-brick">?</div></div>
+        <div class="ghost-slot"><div class="ghost-brick">?</div></div>
+        <div class="ghost-slot"><div class="ghost-brick">?</div></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================================
+       MODALE 1 : BARRE DE PROGRESSION MAGIQUE & DRÔLE
+       ========================================================== -->
+  <div id="magicLoaderModal" class="modal-backdrop loader-backdrop hidden">
+    <div class="magic-loader-card" role="status" aria-live="polite">
+      <div class="loader-top-row">
+        <img id="loaderThumbImg" class="loader-snap hidden" alt="" />
+        <div class="bouncing-bricks" aria-hidden="true">
+          <div class="b-brick red"></div>
+          <div class="b-brick yellow"></div>
+          <div class="b-brick blue"></div>
+          <div class="b-brick green"></div>
+        </div>
+        <span id="loaderTimerBadge" class="loader-timer">0s</span>
+      </div>
+
+      <h3 id="loaderStageTitle" class="loader-stage">Analyse des briques en cours...</h3>
+
+      <div class="magic-progress-track">
+        <div id="magicProgressFill" class="magic-progress-fill" style="width: 8%"></div>
+      </div>
+
+      <div id="loaderFunnyBox" class="funny-quip-box" title="Cliquer pour une autre anecdote !">
+        <span id="loaderFunnyEmoji" class="funny-emoji">🦶</span>
+        <p id="loaderFunnyText" class="funny-text">
+          Vérification de sécurité : aucune brique traîtresse détectée sous vos pieds nus...
+        </p>
+      </div>
+
+      <button id="btnCancelAnalysis" class="hud-btn loader-cancel-btn" type="button">
+        ✕ Annuler
+      </button>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       MODALE 2 : SÉLECTEUR VISUEL DE SETS ("C'est lequel votre modèle ?")
+       ========================================================== -->
+  <div id="setPickerModal" class="modal-backdrop hidden">
+    <div class="set-picker-card" role="dialog" aria-labelledby="pickerTitle">
+      <div class="picker-header">
+        <div>
+          <h2 id="pickerTitle">🎯 Quel est le bon modèle ?</h2>
+          <p class="picker-sub">Cliquez sur la bonne boîte pour charger ses vraies pièces officielles !</p>
+        </div>
+        <button id="btnCloseSetPicker" class="hud-btn" type="button">✕</button>
+      </div>
+
+      <div class="picker-search-bar">
+        <div class="search-input-wrap">
+          <span>🔍</span>
+          <input
+            id="inputSetSearch"
+            type="text"
+            placeholder="Chercher par mot ou numéro (ex: 10969, pompier, train, carotte, dinosaure...)"
+            autocomplete="off"
+          />
+          <button id="btnClearSetSearch" class="clear-search-btn hidden" type="button">✕</button>
+        </div>
+        <div class="system-filter-pills">
+          <button class="filter-pill active" data-sys="all" type="button">Tous</button>
+          <button class="filter-pill" data-sys="duplo" type="button">DUPLO</button>
+          <button class="filter-pill" data-sys="lego" type="button">LEGO</button>
+        </div>
+      </div>
+
+      <div id="setPickerGrid" class="set-picker-grid"></div>
+
+      <div class="picker-footer">
+        <button id="btnKeepFreeform" class="hud-btn" type="button">
+          🎨 Continuer sans numéro de boîte (création libre)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       MODALE 2b : UN AUTRE MODÈLE SCANNÉ → CONTINUER OU RECOMMENCER ?
+       ========================================================== -->
+  <div id="modelSwitchModal" class="modal-backdrop hidden">
+    <div class="switch-card" role="dialog" aria-labelledby="switchTitle">
+      <h2 id="switchTitle">🤔 C’est un autre modèle ?</h2>
+      <div class="switch-choices">
+        <button id="btnSwitchContinue" class="switch-choice switch-choice-keep" type="button">
+          <div class="switch-visual">
+            <img id="switchOldImg" class="hidden" alt="" />
+            <span id="switchOldEmoji" class="switch-emoji">🧱</span>
+          </div>
+          <strong>⏯️ Continuer</strong>
+          <span id="switchOldName" class="switch-name"></span>
+          <span id="switchOldStep" class="switch-step"></span>
+        </button>
+        <button id="btnSwitchRestart" class="switch-choice switch-choice-new" type="button">
+          <div class="switch-visual">
+            <img id="switchNewImg" class="hidden" alt="" />
+            <span id="switchNewEmoji" class="switch-emoji">🧱</span>
+          </div>
+          <strong>🆕 Recommencer avec</strong>
+          <span id="switchNewName" class="switch-name"></span>
+          <span class="switch-step">Nouveau modèle</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================
+       MODALE 3 : RÉGLAGES PARENTS
+       ========================================================== -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="settings-drawer" role="dialog" aria-labelledby="settingsTitle">
+      <div class="drawer-header">
+        <div>
+          <h2 id="settingsTitle">⚙️ Réglages</h2>
+          <p id="providerBadge" class="provider-sub">Vérification CLI...</p>
+        </div>
+        <button id="btnCloseSettings" class="hud-btn" type="button">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="field-row">
+          <div class="field-group">
+            <label for="selectLayout">Disposition en mode construction</label>
+            <select id="selectLayout">
+              <option value="stage">Gauche / Droite (Modèle fini à gauche, Pièces géantes à droite)</option>
+              <option value="tray">Haut / Bas (Modèle fini en haut, Tapis de pièces en bas)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="selectProvider">Moteur IA local (CLI)</label>
+            <select id="selectProvider">
+              <option value="auto">Automatique (agy puis claude)</option>
+              <option value="agy">Antigravity CLI (agy)</option>
+              <option value="claude">Claude Code CLI (claude)</option>
+              <option value="demo">Mode Démo instantané</option>
+            </select>
+            <small id="cliDetectStatus" class="field-hint"></small>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="selectEffort">Rapidité / Réflexion (agy)</label>
+            <select id="selectEffort">
+              <option value="low">Rapide (low — recommandé)</option>
+              <option value="medium">Équilibré (medium)</option>
+              <option value="high">Approfondi (high)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="inputModel">Modèle spécifique (optionnel)</label>
+            <input id="inputModel" type="text" placeholder="Défaut de la CLI" />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="selectVoice">Voix française (TTS)</label>
+            <div style="display:flex;gap:6px">
+              <select id="selectVoice" style="flex:1">
+                <option value="auto">Automatique (Meilleure voix fr-FR)</option>
+              </select>
+              <button id="btnTestVoice" class="hud-btn hud-btn-yellow" type="button" title="Tester la voix">🔊 Test</button>
+            </div>
+            <small id="activeVoiceHint" class="field-hint"></small>
+          </div>
+
+          <div class="field-group">
+            <label for="selectCamera">Caméra / Webcam</label>
+            <select id="selectCamera"></select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="checkMirror">Affichage vidéo</label>
+            <label class="toggle-line">
+              <input id="checkMirror" type="checkbox" checked />
+              <span>Effet miroir</span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label for="rangeHold">Délai si mode Auto activé : <strong id="holdValueLabel">1.5 s</strong></label>
+            <input id="rangeHold" type="range" min="800" max="3000" step="100" value="1500" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="selectSensitivity">Sensibilité mode Auto</label>
+          <select id="selectSensitivity">
+            <option value="high">Haute</option>
+            <option value="normal" selected>Normale</option>
+            <option value="low">Basse</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label>Activité mouvement webcam</label>
+          <div class="motion-meter">
+            <div id="motionMeterBar" class="motion-meter-bar"></div>
+          </div>
+          <small id="observedSummary" class="field-hint"></small>
+        </div>
+
+        <div class="field-group test-upload-box">
+          <label>Tests sans webcam</label>
+          <div class="upload-actions">
+            <label class="toy-btn toy-btn-blue file-btn">
+              📂 Analyser une photo fichier
+              <input id="inputPhotoFile" type="file" accept="image/*" hidden />
+            </label>
+            <button id="btnRunDemoNow" class="toy-btn toy-btn-yellow" type="button">✨ Lancer l’exemple</button>
+          </div>
+        </div>
+
+        <div id="errorLogBox" class="error-log hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

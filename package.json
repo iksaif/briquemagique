@@ -1,0 +1,16 @@
+{
+  "name": "briquemagique",
+  "version": "1.0.0",
+  "description": "Assistant de construction LEGO DUPLO / LEGO pour enfants : webcam, vraies pièces de la boîte et voix française, propulsé en local par les CLI agy ou claude",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

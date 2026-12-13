@@ -1,0 +1,215 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "brick_system",
+    "observed_summary_fr",
+    "voice_message_fr",
+    "search_keywords_en",
+    "model",
+    "alternatives",
+    "current_step_index",
+    "build_steps",
+    "next_pieces"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["identified", "uncertain", "completed", "no_bricks"]
+    },
+    "brick_system": {
+      "type": "string",
+      "enum": ["duplo", "lego", "mixed"]
+    },
+    "observed_summary_fr": {
+      "type": "string",
+      "description": "Résumé court en français des briques visibles sur la photo webcam."
+    },
+    "voice_message_fr": {
+      "type": "string",
+      "description": "Message oral court (1-2 phrases chaleureuses pour un enfant) correspondant à l'étape actuelle."
+    },
+    "search_keywords_en": {
+      "type": "array",
+      "description": "3 à 5 mots-clés ANGLAIS simples pour chercher des sets correspondants dans le catalogue officiel Rebrickable (ex: ['number train', 'train', 'steam train'] ou ['fire truck', 'fire station']).",
+      "items": { "type": "string" }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name_fr",
+        "set_number",
+        "theme",
+        "confidence",
+        "progress_percent",
+        "final_description_fr",
+        "icon_emoji",
+        "silhouette_blocks"
+      ],
+      "properties": {
+        "name_fr": { "type": "string" },
+        "set_number": { "type": ["string", "null"] },
+        "theme": { "type": "string" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "progress_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "final_description_fr": { "type": "string" },
+        "icon_emoji": { "type": "string" },
+        "silhouette_blocks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "w", "h", "color_key", "shape", "done"],
+            "properties": {
+              "x": { "type": "number", "minimum": 0, "maximum": 11 },
+              "y": { "type": "number", "minimum": 0, "maximum": 9 },
+              "w": { "type": "number", "minimum": 1, "maximum": 10 },
+              "h": { "type": "number", "minimum": 1, "maximum": 6 },
+              "color_key": {
+                "type": "string",
+                "enum": [
+                  "red", "blue", "yellow", "green", "lime", "orange",
+                  "white", "black", "cyan", "navy", "pink", "purple",
+                  "brown", "tan", "gray", "dark_gray", "transparent"
+                ]
+              },
+              "shape": {
+                "type": "string",
+                "enum": ["brick", "plate", "slope", "curved", "arch", "round", "wheel", "eye", "window", "figure", "flower"]
+              },
+              "done": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "alternatives": {
+      "type": "array",
+      "description": "4 à 6 sets officiels LEGO/DUPLO candidats pouvant correspondre aux pièces vues (avec leur vrai numéro de set si connu).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name_fr", "set_number", "confidence", "icon_emoji", "match_reason_fr"],
+        "properties": {
+          "name_fr": { "type": "string" },
+          "set_number": { "type": ["string", "null"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "icon_emoji": { "type": "string" },
+          "match_reason_fr": {
+            "type": "string",
+            "description": "Courte explication (ex: 'Mêmes roues et briques rouges/jaunes Duplo')."
+          }
+        }
+      }
+    },
+    "current_step_index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9,
+      "description": "Index (0-based) dans build_steps de la PROCHAINE étape que l'enfant doit réaliser maintenant d'après l'avancement vu sur la photo."
+    },
+    "build_steps": {
+      "type": "array",
+      "description": "Guide complet du modèle découpé en 4 à 7 étapes simples dans l'ordre chronologique de construction, permettant à l'adulte et l'enfant de cliquer sur 'Étape suivante' instantanément.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title_fr", "voice_message_fr", "pieces"],
+        "properties": {
+          "title_fr": {
+            "type": "string",
+            "description": "Titre court de l'étape (ex: 'La base et les roues', 'La cabine jaune', 'Le toit et la cheminée')."
+          },
+          "voice_message_fr": {
+            "type": "string",
+            "description": "Phrase orale joyeuse pour un enfant décrivant quoi chercher et poser à cette étape."
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name_fr",
+                "quantity",
+                "part_num",
+                "color_key",
+                "shape",
+                "studs_width",
+                "studs_length",
+                "placement_hint_fr"
+              ],
+              "properties": {
+                "name_fr": { "type": "string" },
+                "quantity": { "type": "integer", "minimum": 1, "maximum": 12 },
+                "part_num": { "type": ["string", "null"] },
+                "color_key": {
+                  "type": "string",
+                  "enum": [
+                    "red", "blue", "yellow", "green", "lime", "orange",
+                    "white", "black", "cyan", "navy", "pink", "purple",
+                    "brown", "tan", "gray", "dark_gray", "transparent"
+                  ]
+                },
+                "shape": {
+                  "type": "string",
+                  "enum": [
+                    "brick", "plate", "slope", "curved", "arch",
+                    "round", "wheel", "eye", "window", "figure", "flower", "special"
+                  ]
+                },
+                "studs_width": { "type": "integer", "minimum": 1, "maximum": 8 },
+                "studs_length": { "type": "integer", "minimum": 1, "maximum": 12 },
+                "placement_hint_fr": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "next_pieces": {
+      "type": "array",
+      "description": "Identique aux pièces de build_steps[current_step_index].",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name_fr",
+          "quantity",
+          "part_num",
+          "color_key",
+          "shape",
+          "studs_width",
+          "studs_length",
+          "placement_hint_fr"
+        ],
+        "properties": {
+          "name_fr": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "part_num": { "type": ["string", "null"] },
+          "color_key": {
+            "type": "string",
+            "enum": [
+              "red", "blue", "yellow", "green", "lime", "orange",
+              "white", "black", "cyan", "navy", "pink", "purple",
+              "brown", "tan", "gray", "dark_gray", "transparent"
+            ]
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "brick", "plate", "slope", "curved", "arch",
+              "round", "wheel", "eye", "window", "figure", "flower", "special"
+            ]
+          },
+          "studs_width": { "type": "integer", "minimum": 1, "maximum": 8 },
+          "studs_length": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "placement_hint_fr": { "type": "string" }
+        }
+      }
+    }
+  }
+}
