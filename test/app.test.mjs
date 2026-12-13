@@ -144,8 +144,21 @@ test('HTTP server serves UI, status, analyze with session continuity, and reset'
   const tmpCache = await fs.mkdtemp(path.join(os.tmpdir(), 'legobuild-srv-'));
   let capturedPrompts = [];
 
+  // Catalogue factice : le test ne doit pas télécharger le vrai catalogue Rebrickable
+  const offlineCatalog = {
+    loaded: false,
+    allSets: [],
+    ensureLoaded: async () => false,
+    ensureInventoryLoaded: async () => false,
+    searchSets: () => [],
+    getBySetNumber: () => null,
+    getSetInventory: async () => [],
+    buildMatchingSets: () => []
+  };
+
   const server = createLegoServer({
     cacheDir: tmpCache,
+    setCatalog: offlineCatalog,
     imageResolver: new ImageCacheResolver(path.join(tmpCache, 'images'), {
       fetchImpl: async () => ({ ok: false, headers: new Map() })
     }),
